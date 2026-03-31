@@ -1,3 +1,6 @@
+from pathlib import Path
+from uuid import uuid4
+
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -8,9 +11,10 @@ from app.services.live_trading_guard import (
     get_live_trading_guard,
 )
 
-
-def test_live_trading_guard_enable_disable_and_caps(tmp_path):
-    engine = create_engine(f"sqlite:///{tmp_path/'liveguard.db'}", future=True)
+def test_live_trading_guard_enable_disable_and_caps():
+    scratch = Path(__file__).resolve().parent / "_scratch"
+    scratch.mkdir(exist_ok=True)
+    engine = create_engine(f"sqlite:///{scratch / f'liveguard_{uuid4().hex}.db'}", future=True)
     with engine.begin() as conn:
         conn.execute(text("CREATE TABLE system_state (key TEXT PRIMARY KEY, value JSON, updated_at TEXT)"))
 

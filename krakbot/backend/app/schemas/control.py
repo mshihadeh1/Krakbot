@@ -12,7 +12,7 @@ class StrategyToggle(BaseModel):
 
 
 class ExecutionVenueUpdate(BaseModel):
-    default_venue: Literal['paper', 'hyperliquid']
+    default_venue: Literal['paper', 'hyperliquid', 'dydx']
 
 
 class LiveTradingEnableRequest(BaseModel):

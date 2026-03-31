@@ -8,7 +8,7 @@ DEFAULT_VENUE = 'paper'
 
 def _normalize_venue(venue: str | None) -> str:
     v = str(venue or DEFAULT_VENUE)
-    return v if v in {'paper', 'hyperliquid'} else DEFAULT_VENUE
+    return v if v in {'paper', 'hyperliquid', 'dydx'} else DEFAULT_VENUE
 
 
 def get_default_execution_venue(db: Session) -> str:

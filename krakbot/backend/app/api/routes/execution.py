@@ -18,6 +18,20 @@ def execution_health():
         "live_armed": runtime_settings.mode.live_armed,
         "relay_configured": bool(settings.hyperliquid_order_relay_url),
         "account_configured": bool(settings.hyperliquid_account_address),
+        "venues": {
+            "hyperliquid": {
+                "enabled": bool(settings.hyperliquid_enabled),
+                "environment": settings.hyperliquid_environment,
+                "relay_configured": bool(settings.hyperliquid_order_relay_url),
+                "account_configured": bool(settings.hyperliquid_account_address),
+            },
+            "dydx": {
+                "enabled": bool(settings.dydx_enabled),
+                "environment": settings.dydx_network,
+                "relay_configured": bool(settings.dydx_order_relay_url),
+                "account_configured": bool(settings.dydx_account_address),
+            },
+        },
     }
 
 

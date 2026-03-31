@@ -59,13 +59,31 @@ class HyperliquidLiveBroker(BrokerBase):
 
         return response
 
-    def place_order(self, symbol: str, side: str, notional_usd: float, reduce_only: bool = False) -> dict:
+    def place_order(
+        self,
+        symbol: str,
+        side: str,
+        notional_usd: float,
+        reduce_only: bool = False,
+        reference_price: float | None = None,
+        stop_loss: float | None = None,
+        take_profit: float | None = None,
+        client_order_id: str | None = None,
+        idempotency_key: str | None = None,
+        metadata: dict | None = None,
+    ) -> dict:
         return self._relay({
             "action": "place_order",
             "symbol": symbol,
             "side": side,
             "notional_usd": notional_usd,
             "reduce_only": reduce_only,
+            "reference_price": reference_price,
+            "stop_loss": stop_loss,
+            "take_profit": take_profit,
+            "client_order_id": client_order_id,
+            "idempotency_key": idempotency_key,
+            "metadata": metadata or {},
             "account": settings.hyperliquid_account_address,
         })
 

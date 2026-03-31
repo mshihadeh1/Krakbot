@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     live_armed_default: bool = False
 
     fixed_notional_usd: float = 50.0
-    no_pyramiding: bool = False
-    max_open_positions: int = 8
+    no_pyramiding: bool = True
+    max_open_positions: int = 3
     max_open_legs: int = 12
     max_total_notional: float = 300.0
     paper_material_position_qty_threshold: float = 0.75
@@ -154,6 +154,18 @@ class Settings(BaseSettings):
     hyperliquid_account_address: str = ""
     hyperliquid_order_relay_url: str = ""
     hyperliquid_order_relay_token: str = ""
+    hyperliquid_enabled: bool = False
+    hyperliquid_environment: str = "testnet"
+    hyperliquid_base_url: str = "https://api.hyperliquid.xyz"
+
+    dydx_enabled: bool = False
+    dydx_network: str = "testnet"
+    dydx_account_address: str = ""
+    dydx_order_relay_url: str = ""
+    dydx_order_relay_token: str = ""
+    dydx_indexer_url: str = ""
+    dydx_mnemonic: str = ""
+    dydx_subaccount_number: int = 0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

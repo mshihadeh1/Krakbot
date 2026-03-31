@@ -20,7 +20,7 @@ def api_base() -> str:
 def test_control_execution_venue_get_set(api_base: str):
     r1 = requests.get(f"{api_base}/control/execution/venue", timeout=TIMEOUT)
     r1.raise_for_status()
-    assert r1.json()["default_venue"] in {"paper", "hyperliquid"}
+    assert r1.json()["default_venue"] in {"paper", "hyperliquid", "dydx"}
 
     r2 = requests.post(f"{api_base}/control/execution/venue", json={"default_venue": "paper"}, timeout=TIMEOUT)
     r2.raise_for_status()

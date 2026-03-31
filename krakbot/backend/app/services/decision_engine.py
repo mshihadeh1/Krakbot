@@ -19,6 +19,7 @@ from app.services.features.packet_builder import build_feature_packet
 from app.services.models.analyst_runner import analyst_runner
 from app.services.policy.gate import evaluate_policy
 from app.services.execution.broker_router import get_broker
+from app.services.execution_preferences import get_default_execution_venue
 from app.services.journal.writer import write_cycle
 from app.services.wallet_signals import ingest_wallet_events_for_coin, generate_wallet_summary_for_coin
 from app.services.news_signals import get_news_summary
@@ -112,12 +113,15 @@ def run_decision_cycle(db: Session) -> dict:
         universe_state = resolve_active_universe(db, runtime_settings)
         active_coins = universe_state.get('active_coins', runtime_settings.universe.tracked_coins)
 
-        broker = get_broker(mode)
+        selected_live_venue = get_default_execution_venue(db) if mode != 'paper' else 'paper'
+        broker = get_broker(mode, venue=selected_live_venue)
         if mode == 'paper':
             open_coins = _paper_open_coins_from_execution_records(db)
+            current_open_positions = len(open_coins)
         else:
             open_positions = [p for p in broker.get_positions() if abs(float(p.get('qty', 0))) >= (cfg.paper_material_position_qty_threshold if mode == 'paper' else 1e-9)]
             open_coins = {str(p.get('symbol', '')).replace('-PERP','') for p in open_positions if p.get('symbol')}
+            current_open_positions = len(open_positions)
 
         scan_coins = list(dict.fromkeys(list(active_coins) + list(open_coins)))
 
@@ -194,9 +198,10 @@ def run_decision_cycle(db: Session) -> dict:
                 features=f,
                 ml_scores=s,
                 policy_context={
-                    'current_open_positions': len([p for p in broker.get_positions() if abs(float(p.get('qty', 0))) >= (cfg.paper_material_position_qty_threshold if mode == 'paper' else 1e-9)]),
+                    'current_open_positions': current_open_positions,
+                    'execution_venue': selected_live_venue,
                     'current_open_legs': _paper_open_legs_count_from_execution_records(db) if mode == 'paper' else 0,
-                    'symbol_open_position': any((str(p.get('symbol')) == f"{coin}-PERP" and abs(float(p.get('qty',0))) >= (cfg.paper_material_position_qty_threshold if mode == 'paper' else 1e-9)) for p in broker.get_positions()),
+                    'symbol_open_position': (coin in open_coins),
                     'max_open_positions': runtime_settings.risk.max_open_positions,
                     'max_open_legs': getattr(runtime_settings.risk, 'max_open_legs', 12),
                     'max_notional_per_trade': runtime_settings.risk.max_notional_per_trade,
@@ -244,7 +249,20 @@ def run_decision_cycle(db: Session) -> dict:
             execution_record = None
             if policy.final_action == 'allow_trade' and decision.action in {'long', 'short'}:
                 side = 'buy' if decision.action == 'long' else 'sell'
-                er = broker.place_order(packet.symbol, side, policy.position_sizing.notional_usd or 0.0)
+                er = broker.place_order(
+                    packet.symbol,
+                    side,
+                    policy.position_sizing.notional_usd or 0.0,
+                    reference_price=float(m.get('mark_price') or m.get('last_price') or 0.0),
+                    stop_loss=getattr(getattr(decision, 'invalidation', None), 'value', None) if getattr(getattr(decision, 'invalidation', None), 'type', None) == 'price_level' else None,
+                    take_profit=getattr(getattr(decision, 'targets', None), 'take_profit_hint', None),
+                    metadata={
+                        'strategy_instance_id': packet.strategy_instance_id,
+                        'packet_id': packet.packet_id,
+                        'venue': selected_live_venue,
+                        'expected_move_magnitude': getattr(getattr(decision, 'targets', None), 'expected_move_magnitude', None),
+                    },
+                )
                 filled_notional = er.get('notional_usd', policy.position_sizing.notional_usd or 0.0)
                 fee_bps = cfg.paper_taker_fee_bps if mode == 'paper' else 0.0
                 fee_usd = float(filled_notional or 0.0) * (float(fee_bps) / 10000.0)
@@ -254,6 +272,7 @@ def run_decision_cycle(db: Session) -> dict:
                     'packet_id': packet.packet_id,
                     'policy_decision_id': policy.policy_decision_id,
                     'mode': mode,
+                    'venue': selected_live_venue,
                     'symbol': packet.symbol,
                     'action': decision.action,
                     'notional_usd': policy.position_sizing.notional_usd or 0.0,
@@ -279,8 +298,8 @@ def run_decision_cycle(db: Session) -> dict:
                     'market_quality_score': bucket_audit.get('market_quality_score'),
                     'setup_type': decision.setup_type,
                     'direction': decision.action,
-                    'take_profit': getattr(getattr(decision, 'targets', None), 'take_profit_hint', None),
-                    'stop_loss': getattr(getattr(decision, 'invalidation', None), 'value', None) if getattr(getattr(decision, 'invalidation', None), 'type', None) == 'price_level' else None,
+                    'take_profit': er.get('take_profit', getattr(getattr(decision, 'targets', None), 'take_profit_hint', None)),
+                    'stop_loss': er.get('stop_loss', getattr(getattr(decision, 'invalidation', None), 'value', None) if getattr(getattr(decision, 'invalidation', None), 'type', None) == 'price_level' else None),
                     'invalidation': getattr(decision, 'invalidation', None).model_dump() if getattr(decision, 'invalidation', None) is not None else None,
                     'expiry': None,
                     'allocation': {
